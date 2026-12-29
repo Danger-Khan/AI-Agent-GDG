@@ -120,6 +120,16 @@ def _assert_plan_matches(sent_plan: dict[str, Any], server_plan: dict[str, Any])
             )
 
 
+def _raise_if_failed(result: dict[str, Any], fallback: str) -> None:
+    """422 when no plan can fit the request, 502 when the agent itself failed."""
+    status = result.get("status")
+    if status in ("error", "not_possible"):
+        raise HTTPException(
+            status_code=422 if status == "not_possible" else 502,
+            detail={"message": result.get("error", fallback), "steps": result.get("steps", [])},
+        )
+
+
 @app.get("/")
 def index() -> FileResponse:
     return FileResponse(INDEX_HTML)
@@ -141,11 +151,7 @@ def create_plan(body: PlanRequest) -> dict[str, Any]:
         if d.end_time <= d.start_time:
             raise HTTPException(status_code=400, detail="The finish time must be after the start time.")
         result = agent.plan_day(body.request, fixed=d.model_dump())
-    if result.get("status") == "error":
-        raise HTTPException(
-            status_code=502,
-            detail={"message": result.get("error", "Planning failed."), "steps": result.get("steps", [])},
-        )
+    _raise_if_failed(result, "Planning failed.")
     return result
 
 
@@ -230,11 +236,7 @@ def request_changes(body: ChangeRequest) -> dict[str, Any]:
     )
     kept_times = {k: revalidated["constraints"][k] for k in ("start_time", "end_time") if k in revalidated["constraints"]}
     result = agent.plan_day(combined_prompt, defaults=kept_times)
-    if result.get("status") == "error":
-        raise HTTPException(
-            status_code=502,
-            detail={"message": result.get("error", "Replanning failed."), "steps": result.get("steps", [])},
-        )
+    _raise_if_failed(result, "Replanning failed.")
     return result
 
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from datetime import date as DateType, timedelta
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ GRANDPARENT_WALK_LIMIT_M = 300
 MIN_STOPS_FULL_DAY = 4
 
 
+@lru_cache(maxsize=None)
 def _load_json(filename: str) -> dict[str, Any]:
     with (DATA_DIR / filename).open("r", encoding="utf-8") as f:
         return json.load(f)
@@ -578,6 +580,97 @@ def validate_plan(stops: list[Any], constraints: dict[str, Any] | None = None) -
         "warnings": warnings,
         "rejected_offers": rejected_offers_summary,
     }
+
+
+def cheapest_pair(constraints: dict[str, Any]) -> dict[str, Any] | None:
+    """Two cheapest different valid plans and the budget they need, or None if none fit the day.
+
+    Checks every order of 4 or 5 stops, ignoring the budget. "Different" matches the agent's
+    rule: each plan has at least two venues that the other does not.
+    """
+    c = validate_plan([], constraints)["constraints"]
+    routes = _get_travel_routes()
+    if c["home_area"] not in routes:
+        raise ValueError(f"Unknown home area: {c['home_area']}")
+    grown_ups, children = c["adults"] + c["grandparents"], c["children"]
+    end_min = _parse_time(c["end_time"]) if c.get("end_time") else 24 * 60
+    venues = {
+        v["id"]: {
+            "area": v["area"],
+            "food": v["category"] == "food",
+            "open": _parse_time(v["open"]),
+            "close": _parse_time(c["early_closures"].get(v["id"], v["close"])),
+            "minutes": int(v["typical_minutes"]),
+            "gross": grown_ups * int(v["cost_adult"]) + children * int(v["cost_child"]),
+        }
+        for v in _get_venues()
+        if not (c["grandparents"] > 0 and v["walk_metres"] > GRANDPARENT_WALK_LIMIT_M)
+        and not (children > 0 and not v["child_friendly"])
+        and not (c["rain"] and not v["indoor"])
+    }
+    net_cache: dict[tuple[str, int], int] = {}
+    cheapest: dict[frozenset[str], tuple[int, tuple[str, ...]]] = {}
+
+    def net_cost(venue_id: str, arrival: int) -> int:
+        key = (venue_id, arrival)
+        if key not in net_cache:
+            gross = venues[venue_id]["gross"]
+            best = check_offers(venue_id, c["date"], _format_time(arrival), gross)["best_offer"]
+            net_cache[key] = gross - (best["discount"] if best else 0)
+        return net_cache[key]
+
+    def visit(path: tuple[str, ...], area: str, now: int, cost: int) -> None:
+        if len(path) >= MIN_STOPS_FULL_DAY and any(venues[p]["food"] for p in path):
+            home = routes[area][c["home_area"]]
+            if now + home["minutes"] <= end_min:
+                key = frozenset(path)
+                option = (cost + home["taxi_cost"], path)
+                cheapest[key] = min(cheapest.get(key, option), option)
+        if len(path) == MIN_STOPS_FULL_DAY + 1:
+            return
+        for venue_id, v in venues.items():
+            if venue_id in path:
+                continue
+            leg = routes[area][v["area"]]
+            arrival = now + leg["minutes"]
+            leaves = arrival + v["minutes"]
+            if arrival < v["open"] or leaves > v["close"] or leaves > end_min:
+                continue
+            visit(path + (venue_id,), v["area"], leaves, cost + leg["taxi_cost"] + net_cost(venue_id, arrival))
+
+    visit((), c["home_area"], _parse_time(c["start_time"]), 0)
+
+    seen: list[tuple[str, ...]] = []
+    for cost, path in sorted(cheapest.values()):
+        for other in seen:
+            if len(set(path) - set(other)) >= 2 and len(set(other) - set(path)) >= 2:
+                return {"lowest_budget": cost, "plans": [list(other), list(path)]}
+        seen.append(path)
+    return None
+
+
+def why_not_possible(constraints: dict[str, Any], pair: dict[str, Any] | None) -> str | None:
+    """Plain message when no two plans can fit the budget or the day, else None.
+
+    pair: the result of cheapest_pair for the same constraints.
+    """
+    if pair is None:
+        end = f" and {constraints['end_time']}" if constraints.get("end_time") else " onwards"
+        joiner = "between" if constraints.get("end_time") else "from"
+        return (
+            f"There is not enough time {joiner} {constraints.get('start_time', '09:30')}{end} for two plans "
+            f"with at least {MIN_STOPS_FULL_DAY} stops and a meal. Try a longer day."
+        )
+    budget, lowest = int(constraints["budget"]), pair["lowest_budget"]
+    if budget >= lowest:
+        return None
+    people = sum(int(constraints.get(k, 0)) for k in ("adults", "grandparents", "children"))
+    suggested = (lowest // 500 + 1) * 500
+    return (
+        f"Rs {budget:,} is too low for {people} {'person' if people == 1 else 'people'}. "
+        f"Two plans with at least {MIN_STOPS_FULL_DAY} stops and a meal need at least Rs {lowest:,}, including taxis. "
+        f"Try Rs {suggested:,} or more{', or fewer people' if people > 1 else ''}."
+    )
 
 
 def replan_context(plan: dict[str, Any], current_time: str, event: dict[str, Any] | None = None) -> dict[str, Any]:

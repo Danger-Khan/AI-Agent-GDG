@@ -13,6 +13,7 @@ from google.genai import types
 import tools
 
 MAX_ROUNDS = 12
+TIGHT_BUDGET_FACTOR = 1.5  # below this multiple of the lowest budget, show Gemini the cheapest plans
 DEFAULT_LOCATION = "global"
 DEFAULT_MODEL = "gemini-3.8-flash"
 
@@ -440,6 +441,31 @@ def plan_day(
                         "reason": reason,
                     }
                 )
+                # Stop early when no plan can fit, instead of letting Gemini try every round.
+                if tool_result.get("status") == "locked" and stored_constraints.get("start_time"):
+                    try:
+                        pair = tools.cheapest_pair(stored_constraints)
+                        problem = tools.why_not_possible(stored_constraints, pair)
+                    except (KeyError, ValueError):
+                        pair = problem = None  # unusual date or area: let the agent handle it
+                    if problem:
+                        steps.append(
+                            {
+                                "tool": "validate_plan",
+                                "input": {"constraints": stored_constraints},
+                                "short_result": problem,
+                                "reason": "Check that a plan can fit the budget and time",
+                            }
+                        )
+                        return {"status": "not_possible", "error": problem, "steps": steps}
+                    if pair and stored_constraints["budget"] < TIGHT_BUDGET_FACTOR * pair["lowest_budget"]:
+                        tool_result["tight_budget"] = {
+                            "note": (
+                                "Money is tight. These two stop orders fit the budget and times. "
+                                "Validate them first, and change a stop only if the new plan stays valid."
+                            ),
+                            "plans": pair["plans"],
+                        }
                 response_parts.append(
                     types.Part.from_function_response(
                         name=tool_name,
@@ -555,7 +581,11 @@ def plan_day(
 
     return {
         "status": "error",
-        "error": f"Agent did not finish within {max_rounds} rounds. Last problem: {last_error}",
+        "error": (
+            "The agent could not find two plans that fit. "
+            "Try a higher budget, a longer day or a simpler request."
+        ),
+        "last_problem": last_error,
         "steps": steps,
     }
 

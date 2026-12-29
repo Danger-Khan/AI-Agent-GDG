@@ -271,3 +271,67 @@ def test_gemini_cannot_change_fixed_details():
     result = agent.plan_day("A day out for Rs 5,000", client=fake, max_rounds=1, fixed=DETAILS)
     assert "Locked" in result["steps"][0]["short_result"]
     assert "9000" in result["steps"][0]["short_result"].replace(",", "")
+
+
+GROUP = {
+    "adults": 2, "grandparents": 1, "children": 2, "budget": 8000, "date": "Wednesday",
+    "start_time": "10:00", "end_time": "18:00",
+}
+
+
+def _brute_force_lowest(constraints):
+    """Slow check through validate_plan itself, for 4-stop days."""
+    from itertools import permutations
+
+    best = {}
+    ids = [v["id"] for v in tools._get_venues()]
+    for stops in permutations(ids, 4):
+        plan = tools.validate_plan(list(stops), {**constraints, "budget": 10**7})
+        if plan["valid"]:
+            key = frozenset(stops)
+            best[key] = min(best.get(key, 10**7), plan["totals"]["total_cost"])
+    seen = []
+    for stops, cost in sorted(best.items(), key=lambda item: item[1]):
+        if any(len(stops - o) >= 2 and len(o - stops) >= 2 for o in seen):
+            return cost
+        seen.append(stops)
+    return None
+
+
+def test_lowest_budget_matches_validate_plan():
+    pair = tools.cheapest_pair(GROUP)
+    assert pair["lowest_budget"] == _brute_force_lowest(GROUP)
+    for stops in pair["plans"]:
+        assert tools.validate_plan(stops, {**GROUP, "budget": pair["lowest_budget"]})["valid"]
+
+
+def test_low_budget_message_is_clear():
+    pair = tools.cheapest_pair(GROUP)
+    lowest = pair["lowest_budget"]
+    message = tools.why_not_possible({**GROUP, "budget": 1000}, pair)
+    assert "Rs 1,000 is too low for 5 people" in message
+    assert f"Rs {lowest:,}" in message
+    assert tools.why_not_possible({**GROUP, "budget": lowest - 1}, pair)
+    assert tools.why_not_possible({**GROUP, "budget": lowest}, pair) is None
+
+
+def test_short_day_message_is_about_time():
+    short = {**GROUP, "end_time": "12:00"}
+    message = tools.why_not_possible(short, tools.cheapest_pair(short))
+    assert "not enough time between 10:00 and 12:00" in message
+
+
+def test_low_budget_stops_after_one_gemini_call(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    calls = []
+    call = NS(name="set_constraints", id="1", args={"adults": 2, "budget": 1000, "date": "Wednesday"})
+    reply = NS(candidates=[NS(content=NS(parts=[]))], function_calls=[call], text=None)
+    fake = NS(models=NS(generate_content=lambda **kwargs: calls.append(1) or reply))
+    real = agent.plan_day
+    monkeypatch.setattr(agent, "plan_day", lambda text, **kw: real(text, client=fake, **kw))
+    details = {k: v for k, v in GROUP.items() if k != "date"}
+    resp = client.post("/api/plan", json={"request": "A day out", "details": {**details, "budget": 1000}})
+    assert resp.status_code == 422
+    assert "too low" in resp.json()["detail"]["message"]
+    assert len(calls) == 1

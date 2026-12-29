@@ -9,3 +9,6 @@ venv/
 *.pem
 *credentials*.json
 live_run*.json
+
+# Screenshots go in the submission ZIP, not the repo
+Pics/

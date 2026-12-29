@@ -39,15 +39,16 @@ Gemini (`gemini-3.8-flash` on Google Cloud) decides which places to try and whic
 | `validate_plan` | Checks hours, travel, walking, rain, budget and finish time |
 | `replan_context` | Locks finished stops and money spent, and finds broken stops |
 
-If a plan fails a check, the agent sees why and tries again. The server checks the plan once more when you approve it.
+Before planning, the server works out the lowest budget that can work and stops early if yours is too low. If a plan fails a check, the agent sees why and tries again. The server checks the plan once more when you approve it.
 
 ## Test results
 
 | Test | Result |
 |---|---|
 | Rain at 12:00 and the next venue closes early | Passed 3 of 3 live runs |
-| Impossible budget of Rs 1,000 | Partly failed: refused, but the message did not explain why |
-| Automated tests | 36 passed |
+| Impossible budget of Rs 1,000 | Passed: refused in 4 seconds with the lowest budget that works. The first test failed: it took 50 seconds and gave no clear reason |
+| Tight budget of Rs 4,000 | Passed: two valid plans |
+| Automated tests | 40 passed |
 
 Full details, including problems found during the build, are in [TEST_RESULTS.md](TEST_RESULTS.md).
 
@@ -78,7 +79,7 @@ gcloud run deploy my-agent --source . --region asia-south1 --allow-unauthenticat
 ## Known limits
 
 - It covers 14 mock venues in Peshawar.
-- Every plan needs at least four stops and a food stop, so very short days or small budgets may have no answer. The message is not always clear.
+- Every plan needs at least four stops and a food stop, so very short days or small budgets have no answer. The app says why and suggests what to change.
 - Rain and early closures are entered by hand. There is no live weather or venue data.
 - Google Maps links use area names, not exact addresses.
 - Planning usually takes 10 to 30 seconds.

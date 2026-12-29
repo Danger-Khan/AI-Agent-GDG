@@ -160,7 +160,7 @@ def test_agent_respects_12_round_limit():
 
     result = plan_day("Plan a day", client=fake)
     assert result["status"] == "error"
-    assert "12-round limit" in result["error"]
+    assert "12-round limit" in result["last_problem"]
     assert fake.models.calls == 12
     assert "plan_a" not in result
 
@@ -235,7 +235,7 @@ def test_agent_requires_two_venues_difference_between_plans():
 
     result = plan_day("Family of five with Rs 8,000 on Wednesday.", client=fake, max_rounds=2)
     assert result["status"] == "error"
-    assert "differ" in result["error"].lower() or "similar" in result["error"].lower() or "round" in result["error"].lower()
+    assert "differ" in result["last_problem"].lower() or "similar" in result["last_problem"].lower() or "round" in result["last_problem"].lower()
 
 
 def test_agent_retries_within_loop_on_bad_json_or_similar_plans():
