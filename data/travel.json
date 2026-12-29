@@ -1,0 +1,61 @@
+{
+  "mock": true,
+  "areas": [
+    "Saddar",
+    "Qissa Khwani",
+    "Hayatabad",
+    "University Town",
+    "Tehkal",
+    "Gulbahar"
+  ],
+  "routes": {
+    "Saddar": {
+      "Saddar": { "minutes": 8, "taxi_cost": 150 },
+      "Qissa Khwani": { "minutes": 15, "taxi_cost": 300 },
+      "Hayatabad": { "minutes": 25, "taxi_cost": 550 },
+      "University Town": { "minutes": 15, "taxi_cost": 320 },
+      "Tehkal": { "minutes": 12, "taxi_cost": 260 },
+      "Gulbahar": { "minutes": 16, "taxi_cost": 320 }
+    },
+    "Qissa Khwani": {
+      "Saddar": { "minutes": 15, "taxi_cost": 300 },
+      "Qissa Khwani": { "minutes": 7, "taxi_cost": 140 },
+      "Hayatabad": { "minutes": 32, "taxi_cost": 650 },
+      "University Town": { "minutes": 22, "taxi_cost": 450 },
+      "Tehkal": { "minutes": 20, "taxi_cost": 400 },
+      "Gulbahar": { "minutes": 12, "taxi_cost": 250 }
+    },
+    "Hayatabad": {
+      "Saddar": { "minutes": 25, "taxi_cost": 550 },
+      "Qissa Khwani": { "minutes": 32, "taxi_cost": 650 },
+      "Hayatabad": { "minutes": 10, "taxi_cost": 180 },
+      "University Town": { "minutes": 14, "taxi_cost": 300 },
+      "Tehkal": { "minutes": 16, "taxi_cost": 340 },
+      "Gulbahar": { "minutes": 30, "taxi_cost": 620 }
+    },
+    "University Town": {
+      "Saddar": { "minutes": 15, "taxi_cost": 320 },
+      "Qissa Khwani": { "minutes": 22, "taxi_cost": 450 },
+      "Hayatabad": { "minutes": 14, "taxi_cost": 300 },
+      "University Town": { "minutes": 8, "taxi_cost": 150 },
+      "Tehkal": { "minutes": 8, "taxi_cost": 180 },
+      "Gulbahar": { "minutes": 24, "taxi_cost": 480 }
+    },
+    "Tehkal": {
+      "Saddar": { "minutes": 12, "taxi_cost": 260 },
+      "Qissa Khwani": { "minutes": 20, "taxi_cost": 400 },
+      "Hayatabad": { "minutes": 16, "taxi_cost": 340 },
+      "University Town": { "minutes": 8, "taxi_cost": 180 },
+      "Tehkal": { "minutes": 7, "taxi_cost": 140 },
+      "Gulbahar": { "minutes": 22, "taxi_cost": 450 }
+    },
+    "Gulbahar": {
+      "Saddar": { "minutes": 16, "taxi_cost": 320 },
+      "Qissa Khwani": { "minutes": 12, "taxi_cost": 250 },
+      "Hayatabad": { "minutes": 30, "taxi_cost": 620 },
+      "University Town": { "minutes": 24, "taxi_cost": 480 },
+      "Tehkal": { "minutes": 22, "taxi_cost": 450 },
+      "Gulbahar": { "minutes": 8, "taxi_cost": 150 }
+    }
+  }
+}

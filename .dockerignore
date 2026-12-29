@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.git/
+tests/
+*.log
+live_run*.json
+.env
+*.key
+*.pem
+*credentials*.json

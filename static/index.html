@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peshawar Day Agent</title>
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("day_agent_theme"); } catch (_) {}
+      if (t !== "day" && t !== "night") t = matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "day";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <style>
+    /* Palette: blue leads, its complement amber highlights. Green = good, red = problem. */
+    :root {
+      --bg: #F4F7FC; --card: #FFFFFF; --raised: #E8EEF9; --line: #CBD6EA;
+      --text: #0F1E3A; --muted: #4A5A78;
+      --blue: #1D4ED8; --amber: #A34706; --green: #166534; --red: #B91C1C; --on: #FFFFFF;
+      --sky1: #D5E4FF; --sky2: #FFF0DC; --hill: #B9CBEC; --city: #7F9BD0; --orb: #F2A33A;
+      --road: #5B6B8A; --dash: #FFFFFF; --leaf: #5F9E78; --shadow: 0 6px 20px rgba(15, 30, 58, .08);
+      color-scheme: light;
+    }
+    [data-theme="night"] {
+      --bg: #0B1426; --card: #14213D; --raised: #1D2E52; --line: #33476F;
+      --text: #F1F5F9; --muted: #A9B8D3;
+      --blue: #7FB0FF; --amber: #FFB454; --green: #5DD39E; --red: #FF9A9A; --on: #0B1426;
+      --sky1: #0D1A35; --sky2: #24396A; --hill: #1B2C52; --city: #3B5589; --orb: #F6E7B8;
+      --road: #56698F; --dash: #F1F5F9; --leaf: #3C7D62; --shadow: none;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    h1, h2, h3, p { margin: 0; }
+    .ic {
+      width: 1.35em; height: 1.35em; flex: none; vertical-align: -.3em;
+      fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .hidden { display: none !important; }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 16px 56px; }
+
+    .hero { position: relative; background: linear-gradient(var(--sky1), var(--sky2)); overflow: hidden; margin-bottom: 20px; }
+    .hero-in { max-width: 1160px; margin: 0 auto; padding: 18px 16px 118px; position: relative; z-index: 1; }
+    .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand > .ic { width: 46px; height: 46px; padding: 9px; border-radius: 14px; background: var(--blue); color: var(--on); }
+    h1 { font-size: 1.7rem; line-height: 1.15; }
+    .sub { margin-top: 10px; max-width: 34em; }
+    .mock { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 5px 12px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-size: .88rem; font-weight: 600; }
+    .mock .ic { color: var(--amber); }
+    .skyline { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 118px; overflow: visible; }
+
+    button, .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px;
+      padding: 10px 18px; border: 2px solid transparent; border-radius: 12px; background: var(--blue); color: var(--on);
+      font: inherit; font-weight: 650; cursor: pointer; text-decoration: none;
+    }
+    button:hover:not(:disabled), .btn:hover { filter: brightness(1.08); }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .ghost { background: var(--card); color: var(--blue); border-color: var(--blue); }
+    .go { background: var(--green); }
+    .rain { background: var(--amber); text-align: left; }
+    .round { width: 46px; padding: 0; border-radius: 50%; background: var(--card); color: var(--amber); border-color: var(--line); flex: none; }
+    :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-bottom: 18px; box-shadow: var(--shadow); }
+    .head { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; margin-bottom: 14px; }
+    .head > .ic { width: 34px; height: 34px; padding: 7px; border-radius: 10px; background: var(--raised); color: var(--blue); }
+    label { display: flex; align-items: center; gap: 7px; font-weight: 600; margin-bottom: 6px; }
+    label .ic { color: var(--blue); }
+    textarea, input, select {
+      width: 100%; min-height: 46px; padding: 11px 13px; border: 1px solid var(--muted); border-radius: 12px;
+      background: var(--bg); color: var(--text); font: inherit;
+    }
+    textarea { resize: vertical; margin-bottom: 12px; }
+    .muted { color: var(--muted); }
+    .small { font-size: .9rem; }
+
+    .form { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
+    .box { background: var(--raised); border-radius: 14px; padding: 12px; min-width: 0; }
+    .box label { font-size: .95rem; }
+    .count { display: flex; align-items: center; gap: 6px; }
+    .count button { width: 44px; min-height: 44px; padding: 0; border-radius: 50%; flex: none; }
+    .count output { flex: 1; text-align: center; font-size: 1.35rem; font-weight: 800; }
+    .budget { display: grid; grid-template-columns: 1fr 190px; gap: 18px; align-items: end; margin-bottom: 14px; }
+    .budget output { margin-left: auto; font-size: 1.3rem; font-weight: 800; }
+    .ends { display: flex; justify-content: space-between; }
+    input[type="range"] { padding: 0; min-height: 34px; border: 0; background: none; accent-color: var(--blue); cursor: pointer; display: block; }
+    textarea { field-sizing: content; min-height: 84px; }
+    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .fact { display: flex; align-items: center; gap: 12px; background: var(--raised); border-radius: 14px; padding: 12px; min-width: 0; }
+    .fact > .ic { width: 30px; height: 30px; color: var(--blue); }
+    .fact b { display: block; line-height: 1.25; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; background: var(--raised); font-size: .87rem; font-weight: 600; }
+    .chip .ic { color: var(--blue); }
+    .chip.good, .chip.good .ic { color: var(--green); }
+    .chip.warn, .chip.warn .ic { color: var(--amber); }
+
+    .note { display: flex; gap: 10px; align-items: flex-start; border: 2px solid; border-radius: 14px; background: var(--card); padding: 12px 14px; margin-bottom: 18px; font-weight: 600; overflow-wrap: anywhere; }
+    .note.bad { color: var(--red); } .note.ok { color: var(--green); }
+    .loading { background: var(--card); border: 2px solid var(--blue); border-radius: 18px; padding: 14px 18px; margin-bottom: 18px; }
+    .lane { position: relative; height: 34px; margin-top: 10px; border-radius: 10px; background: var(--road); overflow: hidden; }
+    .lane::before { content: ""; position: absolute; left: 0; right: 0; top: 16px; border-top: 3px dashed var(--dash); }
+    .lane .ic { position: absolute; top: 3px; left: 45%; width: 28px; height: 28px; padding: 3px; border-radius: 8px; background: var(--amber); color: var(--on); }
+
+    details > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; font-weight: 650; min-height: 44px; }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary .chev { margin-left: auto; color: var(--muted); }
+    details[open] > summary .chev { transform: rotate(180deg); }
+    details.card { padding: 10px 18px; }
+    details.card > summary.head { margin-bottom: 0; font-weight: 700; }
+    .body { padding: 8px 0; }
+
+    .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; }
+    .step { display: flex; gap: 10px; background: var(--raised); border-radius: 14px; padding: 11px; }
+    .step > .ic { width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--blue); color: var(--on); }
+    .step.ok > .ic { background: var(--green); } .step.fix > .ic { background: var(--amber); }
+    .step div { min-width: 0; overflow-wrap: anywhere; }
+
+    .pick { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+    .pick > .ic { width: 42px; height: 42px; padding: 8px; border-radius: 50%; background: var(--amber); color: var(--on); }
+    .cmp { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .cmp h3 { display: flex; gap: 6px; align-items: center; font-size: .95rem; margin-bottom: 6px; }
+    .cmp h3 .ic { color: var(--blue); }
+    .bar { display: grid; grid-template-columns: 16px 1fr auto; gap: 7px; align-items: center; font-size: .88rem; font-weight: 600; margin-top: 4px; }
+    .track { height: 10px; border-radius: 6px; background: var(--raised); overflow: hidden; }
+    .track i { display: block; height: 100%; border-radius: 6px; background: var(--blue); }
+    .bar.b .track i { background: var(--amber); }
+
+    .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+    .plan { border-width: 2px; min-width: 0; }
+    .plan.on { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+    .plan-top { display: flex; gap: 11px; align-items: center; margin-bottom: 12px; }
+    .letter { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px; font-weight: 800; font-size: 1.25rem; background: var(--blue); color: var(--on); }
+    .plan.b .letter { background: var(--amber); }
+    .plan-top h3 { font-size: 1.08rem; line-height: 1.25; }
+    .money { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+    .ring { width: 104px; height: 104px; flex: none; }
+    .key { display: grid; gap: 3px; font-size: .92rem; }
+    .key span { display: flex; align-items: center; gap: 7px; }
+    .key .ic { color: var(--k); }
+    .map { width: 100%; height: auto; display: block; background: var(--raised); border-radius: 16px; }
+    .map text { fill: var(--text); font-family: inherit; }
+    .map .t { fill: var(--muted); font-weight: 700; font-size: 13px; }
+    .map .n { font-weight: 700; font-size: 14px; }
+    .cap { text-align: center; margin: 6px 0 12px; }
+    .stop { display: flex; gap: 11px; padding: 11px 0; border-top: 1px solid var(--line); }
+    .stop > .ic { width: 34px; height: 34px; padding: 7px; border-radius: 10px; background: var(--raised); color: var(--blue); }
+    .stop > div { min-width: 0; flex: 1; }
+    .stop b { display: block; margin-bottom: 5px; }
+
+    .strip { display: flex; gap: 4px; overflow-x: auto; padding: 8px 2px 10px; }
+    .sn { flex: 1 0 96px; text-align: center; font-size: .82rem; line-height: 1.25; position: relative; }
+    .sn::before { content: ""; position: absolute; top: 21px; left: 0; right: 0; border-top: 5px solid var(--road); }
+    .sn .ic { position: relative; width: 44px; height: 44px; padding: 10px; border-radius: 50%; background: var(--blue); color: var(--on); display: block; margin: 0 auto 5px; }
+    .sn.gone .ic { background: var(--red); } .sn.new .ic { background: var(--amber); } .sn.done .ic { background: var(--green); }
+    .sn.gone .nm { text-decoration: line-through; }
+    .tag { font-weight: 700; display: block; }
+    .gone .tag { color: var(--red); } .new .tag { color: var(--amber); } .done .tag { color: var(--green); }
+    .two { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px; }
+    .fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0; }
+    .list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; list-style: none; margin: 0; padding: 0; }
+    .list li { display: flex; gap: 8px; min-width: 0; }
+    .list .ic { color: var(--red); margin-top: 1px; } .list .warn .ic { color: var(--amber); }
+
+    @media (max-width: 1120px) {
+      .form { grid-template-columns: repeat(6, 1fr); } .form .box { grid-column: span 2; } .form .time { grid-column: span 3; }
+    }
+    @media (max-width: 860px) {
+      .plans { grid-template-columns: 1fr; gap: 0; }
+      .facts, .cmp, .fields { grid-template-columns: 1fr 1fr; }
+
+      .list { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+      h1 { font-size: 1.35rem; }
+      .card { padding: 14px; } details.card { padding: 8px 14px; }
+      .fact { padding: 10px; gap: 8px; font-size: .92rem; }
+      .fact > .ic { width: 24px; height: 24px; }
+      .two, .budget { grid-template-columns: 1fr; }
+      .form .box { grid-column: span 6; padding: 10px 12px; }
+      .form .who { display: flex; align-items: center; justify-content: space-between; } .form .who label { margin: 0; } .form .who .count { width: 150px; }
+      .form .time { grid-column: span 3; }
+      .wide { width: 100%; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .lane .ic { animation: drive 3s linear infinite; }
+      .step { animation: rise .35s both; animation-delay: calc(var(--i) * 70ms); }
+      @keyframes drive { from { left: -30px; } to { left: 100%; } }
+      @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+    }
+  </style>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20v-1.5a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V20M16 4a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 3.5 4.5V20"/></symbol>
+    <symbol id="i-adult" viewBox="0 0 24 24"><circle cx="12" cy="6.500" r="3.800"/><path d="M4.500 21v-1.500a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6V21"/></symbol>
+    <symbol id="i-older" viewBox="0 0 24 24"><circle cx="10" cy="4.500" r="2.200"/><path d="M10 9c-2.500 0-3 2-3 4v2h2l-1 6M10 9l3 3h4M12 15l1.500 6M17 12c0-1.500 2.500-1.500 2.500 0v9"/></symbol>
+    <symbol id="i-child" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M12 11v5M7 11.500l5 1.500 5-1.500M9 21l3-5 3 5"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6"/><path d="M17 14h.01"/></symbol>
+    <symbol id="i-date" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6"/></symbol>
+    <symbol id="i-taxi" viewBox="0 0 24 24"><path d="M5 12l2-5h10l2 5M3 17v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3zM10 7V4h4v3"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></symbol>
+    <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.8"/><path d="M8 21l3-6-1.5-5L13 9l2 3 3 1M10 10l-3 1-1 3M11 15l3 2 1 4"/></symbol>
+    <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 15a4.5 4.5 0 0 1 0-9 6 6 0 0 1 11 1.5A3.8 3.8 0 0 1 17.5 15zM8 18l-1 3M12.500 18l-1 3M17 18l-1 3"/></symbol>
+    <symbol id="i-offer" viewBox="0 0 24 24"><path d="M12.500 3H20a1 1 0 0 1 1 1v7.500L11.500 21 3 12.500zM16.500 7.500h.01"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></symbol>
+    <symbol id="i-heritage" viewBox="0 0 24 24"><path d="M3 9l9-6 9 6zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18M4 18h16"/></symbol>
+    <symbol id="i-tea" viewBox="0 0 24 24"><path d="M4 10h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 11h1.500a2.500 2.500 0 0 1 0 5H17M8 3v3M12 3v3"/></symbol>
+    <symbol id="i-park" viewBox="0 0 24 24"><path d="M12 3l6 8h-3l4 6H5l4-6H6zM12 17v4"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7h-3V8c0-3 1.500-5 3-5z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M12 15l-1 2h2zM12 17c0 2-2 2-2 4M9.500 7.500a3 3 0 0 1 2-1.500"/></symbol>
+    <symbol id="i-shopping" viewBox="0 0 24 24"><path d="M5 8h14l1 13H4zM8.500 8V6.500a3.500 3.500 0 0 1 7 0V8"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.500l5.500 5.500L20 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.700 5.800 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.300-.8z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7.500a4 4 0 0 1 8 0V11"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></symbol>
+    <symbol id="i-gps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><circle cx="12" cy="12" r="1.500"/><path d="M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM13.500 6.500l4 4"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13v1.500M15 13v1.500M1.500 13v3M22.500 13v3"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/></symbol>
+    <symbol id="i-roof" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 18 0zM12 12v7a2 2 0 0 0 4 0M12 3V2"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M19 5l-1.700 1.700M6.700 17.300L5 19"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  </svg>
+
+  <header class="hero">
+    <div class="hero-in">
+      <div class="hero-top">
+        <div class="brand"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg><h1>Peshawar Day Agent</h1></div>
+        <button id="themeBtn" class="round" type="button"></button>
+      </div>
+      <p class="sub">Plan a day out in Peshawar that adapts when things change</p>
+      <div class="mock"><svg class="ic" aria-hidden="true"><use href="#i-warn"/></svg>All prices, hours and offers are mock data</div>
+    </div>
+    <svg class="skyline" viewBox="0 0 1200 118" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <circle cx="790" cy="34" r="22" fill="var(--orb)"/>
+      <path fill="var(--hill)" d="M0 118V72l120-34 110 30 130-46 150 50 130-34 150 40 140-50 130 44 140-30v76z"/>
+      <g fill="var(--city)">
+        <path d="M330 118V78h14v-8h12v8h14v-8h12v8h14v-8h12v8h60v-8h12v8h14v-8h12v8h14v40z"/>
+        <path d="M596 118V44l7-16 7 16v74zM716 118V44l7-16 7 16v74zM622 118V84h14c0-20 10-30 27-38 17 8 27 18 27 38h14v34z"/>
+        <path d="M850 118V50h-4v-6h8l12-20 12 20h8v6h-4v68z"/>
+        <path d="M0 118V96h70V84h60v34zM170 118V92h90v26zM520 118V94h60v24zM750 118V92h80v26zM910 118V88h70v12h90V84h60v14h70v20z"/>
+      </g>
+      <circle cx="866" cy="60" r="8" fill="var(--sky2)"/>
+    </svg>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <label for="requestInput"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg>What kind of day do you want?</label>
+      <textarea id="requestInput" rows="3">A day out in Peshawar on Wednesday. We enjoy history, play and good food, and one of us cannot walk far.</textarea>
+      <div class="form">
+        <div class="box who"><label for="adults"><svg class="ic" aria-hidden="true"><use href="#i-adult"/></svg>Adults</label><div class="count">
+          <button type="button" class="ghost" data-step="adults" data-by="-1" aria-label="One fewer adult"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button><output id="adults">2</output>
+          <button type="button" class="ghost" data-step="adults" data-by="1" aria-label="One more adult"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div></div>
+        <div class="box who"><label for="grandparents"><svg class="ic" aria-hidden="true"><use href="#i-older"/></svg>Older adults</label><div class="count">
+          <button type="button" class="ghost" data-step="grandparents" data-by="-1" aria-label="One fewer older adult"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button><output id="grandparents">1</output>
+          <button type="button" class="ghost" data-step="grandparents" data-by="1" aria-label="One more older adult"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div></div>
+        <div class="box who"><label for="children"><svg class="ic" aria-hidden="true"><use href="#i-child"/></svg>Children</label><div class="count">
+          <button type="button" class="ghost" data-step="children" data-by="-1" aria-label="One fewer child"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button><output id="children">2</output>
+          <button type="button" class="ghost" data-step="children" data-by="1" aria-label="One more child"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div></div>
+        <div class="box time"><label for="startTime"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Start</label><input id="startTime" type="time" value="10:00" /></div>
+        <div class="box time"><label for="endTime"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Home by</label><input id="endTime" type="time" value="18:00" /></div>
+      </div>
+      <div class="budget box">
+        <div><label for="budget"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>Budget<output id="budgetOut" for="budget"></output></label>
+          <input id="budget" type="range" min="0" max="20000" step="100" value="8000" />
+          <div class="ends muted small"><span>Rs 0</span><span id="maxOut"></span></div></div>
+        <div><label for="budgetMax"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg>Maximum (Rs)</label><input id="budgetMax" type="text" inputmode="numeric" autocomplete="off" value="20,000" /></div>
+      </div>
+      <button id="planBtn" class="wide" type="button"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg>Plan our day</button>
+    </section>
+
+    <div id="loadingBox" class="loading hidden" role="status">
+      <strong id="loadingText"></strong> <span class="muted small">This can take up to a minute.</span>
+      <div class="lane" aria-hidden="true"><svg class="ic"><use href="#i-taxi"/></svg></div>
+    </div>
+    <div id="errorBox" class="note bad hidden" role="alert"></div>
+    <div id="successBox" class="note ok hidden" role="status"></div>
+    <div id="results" class="hidden"></div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "day_agent_state_v2";
+    const CATEGORIES = ["heritage", "tea", "park", "food", "play", "shopping"];
+    const TOOLS = {
+      set_constraints: ["people", "Understand the group"],
+      search_venues: ["search", "Find places"],
+      check_offers: ["offer", "Check offers"],
+      get_travel: ["taxi", "Check travel"],
+      validate_plan: ["check", "Check the plan"],
+      replan_context: ["lock", "Lock finished stops"],
+    };
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const $ = (id) => document.getElementById(id);
+    let appState = null;
+    let gps = null; // kept in memory only, never sent to our server
+    let busy = false;
+
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const icon = (name) => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    const catIcon = (s) => (CATEGORIES.includes(s.category) ? s.category : "pin");
+    const num = (v) => Number(v) || 0;
+    const rs = (v) => "Rs " + num(v).toLocaleString("en-US");
+    const chip = (ic, text, cls = "") => `<span class="chip ${cls}">${icon(ic)}${esc(text)}</span>`;
+    const head = (ic, text) => `<h2 class="head">${icon(ic)}${esc(text)}</h2>`;
+    const chosenKey = () => (appState.chosen_plan === "B" ? "B" : "A");
+    const planOf = (state, key) => (key === "B" ? state.plan_b : state.plan_a);
+
+    function niceDate(value) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return value || "";
+      return new Date(value + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+    }
+    function addMinutes(hhmm, mins) {
+      const [h, m] = hhmm.split(":").map(Number);
+      const t = h * 60 + m + mins;
+      return String(Math.floor(t / 60) % 24).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
+    }
+
+    /* ---------- theme ---------- */
+    function setTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      const next = theme === "night" ? "day" : "night";
+      $("themeBtn").innerHTML = icon(next === "day" ? "sun" : "moon");
+      $("themeBtn").setAttribute("aria-label", `Switch to ${next} theme`);
+      $("themeBtn").title = `Switch to ${next} theme`;
+    }
+    setTheme(document.documentElement.dataset.theme);
+    $("themeBtn").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "night" ? "day" : "night";
+      try { localStorage.setItem("day_agent_theme", next); } catch (_) {}
+      setTheme(next);
+    });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+      let saved = null;
+      try { saved = localStorage.getItem("day_agent_theme"); } catch (_) {}
+      if (!saved) setTheme(e.matches ? "night" : "day");
+    });
+
+    /* ---------- form ---------- */
+    const COUNTS = { adults: [0, 20], grandparents: [0, 20], children: [0, 20] };
+    const MAX_BUDGET = 10000000;
+    function paintBudget() {
+      $("budgetOut").textContent = rs($("budget").value);
+      $("budget").setAttribute("aria-valuetext", rs($("budget").value));
+      $("maxOut").textContent = rs($("budget").max);
+    }
+    function setBudgetMax(max) {
+      const range = $("budget");
+      const value = Math.min(num(range.value), max);
+      range.step = max % 100 ? 1 : 100;
+      range.max = max;
+      range.value = value;
+      paintBudget();
+    }
+    function readForm() {
+      return {
+        text: $("requestInput").value.trim(),
+        adults: num($("adults").value), grandparents: num($("grandparents").value), children: num($("children").value),
+        budget: num($("budget").value), start_time: $("startTime").value, end_time: $("endTime").value,
+      };
+    }
+    function writeForm(f) {
+      if (f.text) $("requestInput").value = f.text;
+      Object.keys(COUNTS).forEach((k) => { if (f[k] != null) $(k).value = f[k]; });
+      if (f.start_time) $("startTime").value = f.start_time;
+      if (f.end_time) $("endTime").value = f.end_time;
+      if (f.budget != null) {
+        if (num(f.budget) > num($("budget").max)) { setBudgetMax(num(f.budget)); $("budgetMax").value = num(f.budget).toLocaleString("en-US"); }
+        if (num(f.budget) % 100) $("budget").step = 1;
+        $("budget").value = f.budget;
+      }
+      paintBudget();
+    }
+    const compose = (f) => `${f.text}\nPeople: ${f.adults} adults, ${f.grandparents} older adults, ${f.children} children. Budget: Rs ${f.budget}. Start at ${f.start_time} and be home by ${f.end_time}.`;
+    function formProblem(f) {
+      if (!f.text) return "Please describe the kind of day you want.";
+      if (f.adults + f.grandparents < 1) return "Please add at least one adult.";
+      if (!f.start_time || !f.end_time) return "Please choose a start and finish time.";
+      if (f.end_time <= f.start_time) return "The finish time must be after the start time.";
+      if (f.budget <= 0) return "Please set a budget above Rs 0.";
+      return "";
+    }
+    document.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => {
+      const out = $(b.dataset.step), [lo, hi] = COUNTS[b.dataset.step];
+      out.value = Math.min(hi, Math.max(lo, num(out.value) + Number(b.dataset.by)));
+    }));
+    $("budget").addEventListener("input", paintBudget);
+    $("budgetMax").addEventListener("input", () => {
+      const max = Math.min(MAX_BUDGET, Number($("budgetMax").value.replace(/\D/g, "")));
+      if (max > 0) setBudgetMax(max);
+    });
+    $("budgetMax").addEventListener("change", () => { $("budgetMax").value = num($("budget").max).toLocaleString("en-US"); });
+    paintBudget();
+
+    /* ---------- messages and state ---------- */
+    function show(id, ic, msg) { $(id).innerHTML = icon(ic) + `<span>${esc(msg)}</span>`; $(id).classList.remove("hidden"); }
+    function clearMessages() { $("errorBox").classList.add("hidden"); $("successBox").classList.add("hidden"); }
+    function setLoading(on, text = "") {
+      busy = on;
+      $("loadingText").textContent = text;
+      $("loadingBox").classList.toggle("hidden", !on);
+      document.querySelectorAll("main button").forEach((b) => { b.disabled = on; });
+      if (on) $("loadingBox").scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+    }
+    function saveState(state) {
+      appState = state;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    /* ---------- drawings ---------- */
+    function wrapName(name) {
+      const lines = [""];
+      String(name).split(" ").forEach((w) => {
+        const i = lines.length - 1;
+        if (lines[i] && (lines[i] + " " + w).length > 23) lines.push(w); else lines[i] = (lines[i] + " " + w).trim();
+      });
+      return lines.slice(0, 3);
+    }
+
+    function roadMap(plan, added) {
+      const home = plan.home_return || {};
+      const c = plan.constraints || {};
+      const sched = plan.schedule || [];
+      const nodes = [{ ic: "home", name: home.to_area || c.home_area || "Home", time: "Start from home" }]
+        .concat(sched.map((s) => ({
+          ic: catIcon(s), name: s.venue_name, time: `${s.arrival_time} to ${s.departure_time}`, no: s.stop_number,
+          leg: `${num(s.travel_minutes)} min · ${rs(s.taxi_cost)}`, locked: s.locked, fresh: added.has(s.venue_id),
+        })));
+      if (home.to_area) nodes.push({ ic: "home", name: home.to_area, time: `Home by ${home.arrival_time}`, leg: `${num(home.minutes)} min · ${rs(home.taxi_cost)}` });
+
+      const H = 112, X = [58, 302];
+      const pos = nodes.map((_, i) => [X[i % 2], 50 + i * H]);
+      let d = `M${pos[0][0]} ${pos[0][1]}`;
+      let art = "", legs = "", marks = "";
+      for (let i = 1; i < pos.length; i++) {
+        const [x0, y0] = pos[i - 1], [x1, y1] = pos[i];
+        d += ` C${x0} ${y0 + 68} ${x1} ${y1 - 68} ${x1} ${y1}`;
+        const my = (y0 + y1) / 2;
+        const tx = x0 < 180 ? 28 : 332;
+        art += `<g fill="var(--leaf)"><circle cx="${tx}" cy="${my + 12}" r="11"/><circle cx="${tx + (x0 < 180 ? 17 : -17)}" cy="${my + 20}" r="8"/></g>`;
+        legs += `<rect x="117" y="${my - 13}" width="126" height="26" rx="13" fill="var(--card)" stroke="var(--line)"/>
+          <svg class="ic" x="124" y="${my - 9}" width="18" height="18" style="width:18px;height:18px;color:var(--blue)"><use href="#i-taxi"/></svg>
+          <text x="147" y="${my + 4.5}" font-size="12.500" font-weight="700">${esc(nodes[i].leg)}</text>`;
+      }
+      nodes.forEach((n, i) => {
+        const [x, y] = pos[i];
+        const left = x < 180;
+        const tx = left ? x + 36 : x - 36;
+        const anchor = left ? "start" : "end";
+        const fill = n.locked ? "var(--green)" : n.fresh ? "var(--amber)" : "var(--blue)";
+        const lines = wrapName(n.name);
+        const top = y - (lines.length - 1) * 8 - 5;
+        const status = n.locked ? "Done or in progress · " : n.fresh ? "New · " : "";
+        marks += `<circle cx="${x}" cy="${y}" r="27" fill="${fill}" stroke="var(--card)" stroke-width="4"/>
+          <svg class="ic" x="${x - 14}" y="${y - 14}" width="28" height="28" style="width:28px;height:28px;color:var(--on)"><use href="#i-${n.ic}"/></svg>
+          <text class="t" x="${tx}" y="${top}" text-anchor="${anchor}">${esc(n.locked ? "Locked · " : status)}${esc(n.time)}</text>
+          ${lines.map((l, k) => `<text class="n" x="${tx}" y="${top + 17 * (k + 1)}" text-anchor="${anchor}">${esc(l)}</text>`).join("")}`;
+        if (n.no) marks += `<circle cx="${x + (left ? -20 : 20)}" cy="${y - 20}" r="11" fill="var(--card)" stroke="${fill}" stroke-width="2"/>` + (n.locked
+          ? `<svg class="ic" x="${x + (left ? -27 : 13)}" y="${y - 27}" width="14" height="14" style="width:14px;height:14px;color:var(--green);stroke-width:4"><use href="#i-check"/></svg>`
+          : `<text x="${x + (left ? -20 : 20)}" y="${y - 15.500}" text-anchor="middle" font-size="13" font-weight="800">${esc(n.no)}</text>`);
+      });
+      const taxi = calm ? "" : `<g><animateMotion dur="${nodes.length * 3}s" repeatCount="indefinite" path="${d}"/>
+        <circle r="13" fill="var(--amber)"/><svg class="ic" x="-9" y="-9" width="18" height="18" style="width:18px;height:18px;color:var(--on)"><use href="#i-taxi"/></svg></g>`;
+      const label = "Route: " + nodes.map((n) => n.name).join(", then ");
+      return `<svg class="map" viewBox="0 0 360 ${100 + (nodes.length - 1) * H}" role="img" aria-label="${esc(label)}">
+        ${art}<path d="${d}" fill="none" stroke="var(--road)" stroke-width="20" stroke-linecap="round"/>
+        <path d="${d}" fill="none" stroke="var(--dash)" stroke-width="2.500" stroke-dasharray="9 9"/>
+        ${taxi}${legs}${marks}</svg>
+        <p class="cap muted small">Illustrated route, not to scale</p>`;
+    }
+
+    function budgetRing(t) {
+      const total = Math.max(num(t.budget), num(t.total_cost), 1);
+      const C = 2 * Math.PI * 42;
+      const arc = (value, offset, color) => `<circle cx="52" cy="52" r="42" fill="none" stroke="${color}" stroke-width="13"
+        stroke-dasharray="${(value / total) * C} ${C}" stroke-dashoffset="${(-offset / total) * C}" transform="rotate(-90 52 52)"/>`;
+      return `<svg class="ring" viewBox="0 0 104 104" role="img" aria-label="${esc(`${rs(t.total_cost)} of ${rs(t.budget)} used`)}">
+        <circle cx="52" cy="52" r="42" fill="none" stroke="var(--raised)" stroke-width="13"/>
+        ${arc(num(t.venue_net), 0, "var(--blue)")}${arc(num(t.taxi_cost), num(t.venue_net), "var(--amber)")}
+        <text x="52" y="51" text-anchor="middle" fill="var(--text)" font-size="19" font-weight="800">${Math.round((num(t.total_cost) / total) * 100)}%</text>
+        <text x="52" y="66" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="600">used</text></svg>`;
+    }
+
+    /* Google Maps directions link: no key, area names only, plus GPS start if the user allowed it. */
+    function mapsUrl(plan) {
+      const place = (area) => `${area}, Peshawar, Pakistan`;
+      const home = (plan.constraints || {}).home_area || (plan.home_return || {}).to_area || "Gulbahar";
+      const areas = [];
+      (plan.schedule || []).forEach((s) => { if (areas[areas.length - 1] !== s.area) areas.push(s.area); });
+      return "https://www.google.com/maps/dir/?api=1&travelmode=driving" +
+        "&origin=" + encodeURIComponent(gps || place(home)) +
+        "&destination=" + encodeURIComponent(place(home)) +
+        "&waypoints=" + encodeURIComponent(areas.map(place).join("|"));
+    }
+
+    /* ---------- sections ---------- */
+    function factsHtml(c) {
+      const people = [[c.adults, "adult", "adults"], [c.grandparents, "older adult", "older adults"], [c.children, "child", "children"]]
+        .filter((p) => num(p[0]) > 0).map((p) => `${p[0]} ${num(p[0]) === 1 ? p[1] : p[2]}`).join(", ");
+      const fact = (ic, k, v) => `<div class="fact">${icon(ic)}<div><span class="muted small">${k}</span><b>${esc(v)}</b></div></div>`;
+      return `<section class="card">${head("bot", "What the agent understood")}<div class="facts">
+        ${fact("people", "People", people)}${fact("wallet", "Budget", rs(c.budget))}${fact("date", "Date", niceDate(c.date))}${fact("clock", "Time", c.end_time ? `${c.start_time} to ${c.end_time}` : c.start_time || "Flexible")}${fact("home", "Home", c.home_area || "Gulbahar")}</div></section>`;
+    }
+
+    function stepsHtml(steps) {
+      if (!steps || !steps.length) return "";
+      const items = steps.map((s, i) => {
+        const [ic, name] = TOOLS[s.tool] || ["bot", s.tool];
+        const bad = s.tool === "validate_plan" && /^invalid/i.test(s.short_result || "");
+        const good = s.tool === "validate_plan" && !bad;
+        return `<li class="step ${bad ? "fix" : good ? "ok" : ""}" style="--i:${i}">${icon(bad ? "warn" : ic)}
+          <div><b>${i + 1}. ${esc(name)}</b><div class="small">${esc(s.short_result)}</div><div class="small muted">${esc(s.reason)}</div></div></li>`;
+      }).join("");
+      return `<details class="card" ${innerWidth > 860 ? "open" : ""}><summary class="head">${icon("bot")}What the agent did: ${steps.length} steps<span class="chev">${icon("chev")}</span></summary>
+        <div class="body"><ol class="steps">${items}</ol></div></details>`;
+    }
+
+    function compareHtml(state) {
+      const a = (state.comparison || {}).plan_a || {}, b = (state.comparison || {}).plan_b || {};
+      const pick = (state.agent_choice || state.chosen_plan) === "B" ? "B" : "A";
+      const block = (ic, name, field, fmt) => {
+        const max = Math.max(num(a[field]), num(b[field]), 1);
+        const bar = (k, v) => `<div class="bar ${k === "B" ? "b" : ""}"><span>${k}</span><div class="track"><i style="width:${(num(v) / max) * 100}%"></i></div><span>${esc(fmt(v))}</span></div>`;
+        return `<div><h3>${icon(ic)}${name}</h3>${bar("A", a[field])}${bar("B", b[field])}</div>`;
+      };
+      return `<section class="card">${head("scale", "Two plans compared")}
+        <div class="pick">${icon("star")}<div><b>The agent recommends Plan ${pick}</b><p>${esc(state.choice_reason)}</p></div></div>
+        <div class="cmp">${block("wallet", "Total cost", "total_cost", rs)}${block("offer", "Saved by offers", "total_discount", rs)}
+        ${block("taxi", "Travel", "travel_minutes", (v) => num(v) + " min")}${block("walk", "Walking", "total_walking", (v) => num(v) + " m")}</div></section>`;
+    }
+
+    function planHtml(state, key) {
+      const plan = planOf(state, key);
+      const t = plan.totals || {};
+      const on = state.chosen_plan === key;
+      const approved = state.status === "approved";
+      const diff = state.is_replan && state.diff ? state.diff[key === "B" ? "plan_b" : "plan_a"] : null;
+      const added = new Set(((diff || {}).added || []).map((x) => x.venue_id));
+      const sched = plan.schedule || [];
+      const offers = sched.filter((s) => s.offer_used).length;
+      const stops = sched.map((s) => `<div class="stop">${icon(catIcon(s))}<div><b>${esc(s.stop_number)}. ${esc(s.venue_name)}</b><div class="chips">
+        ${chip("clock", `${s.arrival_time} to ${s.departure_time}`)}${chip("pin", s.area)}${chip(s.indoor ? "roof" : "sun", s.indoor ? "Indoor" : "Outdoor")}
+        ${chip("walk", num(s.walk_metres) + " m")}${chip("wallet", num(s.discount) ? `${rs(s.gross_cost)} − ${rs(s.discount)} = ${rs(s.net_cost)}` : rs(s.net_cost))}
+        ${s.offer_used ? chip("offer", s.offer_used.title, "good") : ""}${s.hours_verified === false ? chip("warn", "Hours not verified", "warn") : ""}
+        ${s.locked ? chip("lock", "Locked", "good") : ""}</div></div></div>`).join("");
+      const choose = approved
+        ? (on ? chip("check", "Approved", "good") : "")
+        : `<button type="button" class="wide ${on ? "" : "ghost"}" data-pick="${key}" aria-pressed="${on}">${icon(on ? "check" : "pin")}${on ? `Plan ${key} selected` : `Choose Plan ${key}`}</button>`;
+      return `<article class="card plan ${key === "B" ? "b" : ""} ${on ? "on" : ""}">
+        <div class="plan-top"><span class="letter">${key}</span><h3>${esc(plan.label || "Plan " + key)}</h3></div>
+        <div class="money">${budgetRing(t)}<div class="key">
+          <span style="--k:var(--blue)">${icon("pin")}Places ${rs(t.venue_net)}</span>
+          <span style="--k:var(--amber)">${icon("taxi")}Taxis ${rs(t.taxi_cost)}</span>
+          <span style="--k:var(--text)">${icon("wallet")}<b>Total ${rs(t.total_cost)}</b></span>
+          <span style="--k:var(--green)">${icon("check")}${rs(t.remaining_budget)} left of ${rs(t.budget)}</span>
+          <span style="--k:var(--green)">${icon("offer")}${offers} ${offers === 1 ? "offer" : "offers"}, ${rs(t.total_discount)} saved</span></div></div>
+        ${roadMap(plan, added)}
+        <div class="row">${choose}<a class="btn ghost wide" target="_blank" rel="noopener noreferrer" href="${esc(mapsUrl(plan))}">${icon("map")}Open in Google Maps</a></div>
+        <details><summary>${icon("offer")}Costs and offers for each stop<span class="chev">${icon("chev")}</span></summary>${stops}</details>
+      </article>`;
+    }
+
+    function gpsHtml() {
+      return `<section class="card row"><button type="button" id="gpsBtn" class="ghost wide">${icon("gps")}${gps ? "Your location is the start" : "Use my location"}</button>
+        <span id="gpsMsg" class="small muted" role="status">${gps ? "Google Maps links now start from where you are." : "Optional. Your location only goes into the Google Maps link you open."}</span></section>`;
+    }
+
+    function strip(schedule, tagOf) {
+      return `<div class="strip" tabindex="0">${schedule.map((s) => {
+        const [cls, ic, tag] = tagOf(s);
+        return `<div class="sn ${cls}">${icon(ic || catIcon(s))}<span class="tag">${esc(tag)}</span><span class="nm">${esc(s.venue_name)}</span><div class="muted">${esc(s.arrival_time)}</div></div>`;
+      }).join("")}</div>`;
+    }
+
+    function diffHtml(state) {
+      if (!state.is_replan || !state.diff) return "";
+      const key = state.chosen_plan === "B" ? "B" : "A";
+      const d = state.diff[key === "B" ? "plan_b" : "plan_a"];
+      const removed = new Set((d.removed || []).map((x) => x.venue_id));
+      const added = new Set((d.added || []).map((x) => x.venue_id));
+      const oldSched = (state.original_plan || {}).schedule || [];
+      const e = state.replan_event || {};
+      const closing = e.early_close ? oldSched.find((s) => s.venue_id === e.early_close.venue_id) : null;
+      const num2 = (ic, k, a, b) => `<div class="fact">${icon(ic)}<div><span class="muted small">${k}</span><b>${esc(a)} → ${esc(b)}</b></div></div>`;
+      return `<section class="card" id="diffCard">${head("swap", "What changed: old plan and new Plan " + key)}
+        <div class="chips">${chip("clock", "Time now " + (e.current_time || ""))}${e.rain ? chip("rain", "Raining: indoor only", "warn") : ""}${closing ? chip("warn", `${closing.venue_name} closes at ${e.early_close.close}`, "warn") : ""}</div>
+        <h3 class="small muted" style="margin-top:12px">Old plan</h3>
+        ${strip(oldSched, (s) => (removed.has(s.venue_id) ? ["gone", "x", "Removed"] : ["", "", "Kept"]))}
+        <h3 class="small muted">New plan</h3>
+        ${strip(planOf(state, key).schedule || [], (s) => (s.locked ? ["done", "check", "Locked"] : added.has(s.venue_id) ? ["new", "", "New"] : ["", "", "Kept"]))}
+        <div class="two">${num2("wallet", "Total cost", rs(d.old_total_cost), rs(d.new_total_cost))}${num2("home", "Home by", d.old_finish_time, d.new_finish_time)}
+        <div class="fact">${icon("check")}<div><span class="muted small">Money left</span><b>${rs(d.remaining_budget)}</b></div></div></div></section>`;
+    }
+
+    function actionsHtml(state) {
+      const key = state.chosen_plan === "B" ? "B" : "A";
+      if (state.status === "approved") return "";
+      const change = state.is_replan ? "" : `<div style="margin-top:16px"><label for="changeNote">${icon("edit")}Want something different?</label>
+        <input id="changeNote" type="text" placeholder="e.g. Budget is now Rs 6,000, or swap the museum for a tea house" />
+        <button id="changeBtn" class="ghost wide" type="button" style="margin-top:10px">${icon("edit")}Ask for changes</button></div>`;
+      return `<section class="card">${head("check", "Your approval")}
+        <p style="margin-bottom:12px">No offers are used until you approve.</p>
+        <button id="approveBtn" class="go wide" type="button">${icon("check")}Approve Plan ${key}</button>${change}</section>`;
+    }
+
+    function replanHtml(state) {
+      if (!state.approved_plan) return "";
+      const options = (state.approved_plan.schedule || []).map((s) => `<option value="${esc(s.venue_id)}">${esc(s.venue_name)} (${esc(s.arrival_time)})</option>`).join("");
+      return `<section class="card" id="replanPanel">${head("rain", "Something changed?")}
+        ${state.no_valid ? `<div class="note bad">${icon("warn")}<span>No plan fits the rest of the day. ${esc(state.no_valid)}</span></div>` : ""}
+        <button id="presetRainBtn" class="rain wide" type="button">${icon("rain")}12:00: rain starts and the next venue closes early</button>
+        <details><summary>${icon("edit")}Set your own change<span class="chev">${icon("chev")}</span></summary>
+          <div class="fields">
+            <div><label for="replanTime">${icon("clock")}Time now</label><input id="replanTime" type="time" value="12:00" /></div>
+            <div><label for="replanRain">${icon("rain")}Weather</label><select id="replanRain"><option value="false">Dry</option><option value="true">Raining</option></select></div>
+            <div><label for="replanVenue">${icon("warn")}Closing early</label><select id="replanVenue"><option value="">None</option>${options}</select></div>
+            <div><label for="replanClose">${icon("clock")}Closes at</label><input id="replanClose" type="time" /></div>
+          </div>
+          <button id="replanBtn" class="wide" type="button">${icon("swap")}Replan the rest of the day</button></details></section>`;
+    }
+
+    function rejectedHtml(state) {
+      const items = (state.rejected_summary || []).map((r) => [r.item, r.reason]);
+      const seen = new Set();
+      [...(state.plan_a.rejected_offers || []), ...(state.plan_b.rejected_offers || [])].forEach((o) => {
+        const k = `${o.id}-${o.venue_id}`;
+        if (!seen.has(k)) { seen.add(k); items.push([`${o.venue_name}: ${o.title}`, o.reason]); }
+      });
+      const warnings = [...new Set([...(state.plan_a.warnings || []), ...(state.plan_b.warnings || [])])];
+      const warn = warnings.length ? `<section class="card">${head("warn", "Check before you go")}<ul class="list">${warnings.map((w) => `<li class="warn">${icon("warn")}<span>${esc(w)}</span></li>`).join("")}</ul></section>` : "";
+      const rej = items.length ? `<details class="card"><summary class="head">${icon("x")}Places and offers rejected: ${items.length}<span class="chev">${icon("chev")}</span></summary>
+        <div class="body"><ul class="list">${items.map(([a, b]) => `<li>${icon("x")}<span><b>${esc(a)}</b><br><span class="muted">${esc(b)}</span></span></li>`).join("")}</ul></div></details>` : "";
+      return warn + rej;
+    }
+
+    function render() {
+      const s = appState;
+      if (!s || !s.plan_a || !s.plan_b) return;
+      const approved = s.status === "approved";
+      $("results").innerHTML = factsHtml(s.constraints || {}) + stepsHtml(s.steps) + (approved ? replanHtml(s) : "") + diffHtml(s) + compareHtml(s) +
+        `<section class="plans">${planHtml(s, "A")}${planHtml(s, "B")}</section>` + gpsHtml() + actionsHtml(s) + (approved ? "" : replanHtml(s)) + rejectedHtml(s);
+      $("results").classList.remove("hidden");
+      if (approved) show("successBox", "check", `Plan ${chosenKey()} approved. Its offers are now marked as used.`);
+      if (busy) document.querySelectorAll("main button").forEach((b) => { b.disabled = true; });
+    }
+
+    /* ---------- actions ---------- */
+    async function postJson(url, payload) {
+      const resp = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const d = data.detail;
+        throw new Error(typeof d === "string" ? d : (d && d.message) || "Request failed. Please check your entries and try again.");
+      }
+      return data;
+    }
+    async function run(text, work, focusId) {
+      if (busy) return;
+      clearMessages();
+      setLoading(true, text);
+      let ok = false;
+      try { await work(); ok = true; }
+      catch (err) { show("errorBox", "warn", err.message); }
+      finally { setLoading(false); }
+      if (ok) render();
+      const target = ok ? $(focusId) || $("results") : $("errorBox");
+      target.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+    }
+    function accept(data, form) {
+      // Keep the form in step with what was planned, so a later change starts from it.
+      const c = data.constraints || {};
+      ["adults", "grandparents", "children", "budget", "start_time", "end_time"].forEach((k) => { if (c[k] != null) form[k] = c[k]; });
+      data.form = form;
+      data.original_request = compose(form);
+      writeForm(form);
+      data.agent_choice = data.chosen_plan;
+      saveState(data);
+    }
+
+    $("planBtn").addEventListener("click", () => {
+      const form = readForm();
+      const problem = formProblem(form);
+      if (problem) { clearMessages(); show("errorBox", "warn", problem); $("errorBox").scrollIntoView({ block: "center" }); return; }
+      const { text, ...details } = form;
+      run("Planning and checking two options with Gemini.", async () => accept(await postJson("/api/plan", { request: compose(form), details }), form), "results");
+    });
+
+    function approve() {
+      const key = chosenKey();
+      const payload = { plan: planOf(appState, key), chosen_plan: key };
+      if (appState.is_replan && appState.original_plan && appState.replan_event) {
+        payload.original_plan = appState.original_plan;
+        payload.replan_event = appState.replan_event;
+      }
+      run("Checking the plan again before using offers.", async () => {
+        const res = await postJson("/api/approve", payload);
+        saveState({ ...appState, status: "approved", offers_redeemed: true, redeemed_offers: res.redeemed_offers, approved_plan: res.approved_plan, no_valid: null });
+      }, "successBox");
+    }
+
+    function askChange() {
+      const note = $("changeNote").value.trim();
+      if (!note) { clearMessages(); show("errorBox", "warn", "Please say what you want to change."); $("changeNote").focus(); return; }
+      const form = { ...(appState.form || readForm()) };
+      run("Planning again with your changes.", async () => accept(await postJson("/api/change", { request: compose(form), note, state: appState }), form), "results");
+    }
+
+    function replan(time, rain, venueId, close) {
+      run("Locking finished stops and replanning the rest of the day.", async () => {
+        const data = await postJson("/api/replan", {
+          approved_plan: appState.approved_plan, current_time: time, rain,
+          early_close_venue_id: venueId || null, early_close_time: close || null,
+        });
+        if (data.status === "no_valid_plan") {
+          saveState({ ...appState, no_valid: data.what_must_be_cut, steps: data.steps });
+          return;
+        }
+        data.approved_plan = appState.approved_plan;
+        accept(data, { ...(appState.form || readForm()) });
+      }, "diffCard");
+    }
+
+    function locate() {
+      if (!navigator.geolocation) { $("gpsMsg").textContent = "This browser cannot share a location. Links start from your home area."; return; }
+      $("gpsMsg").textContent = "Finding your location.";
+      navigator.geolocation.getCurrentPosition(
+        (p) => { gps = `${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`; render(); },
+        () => { gps = null; $("gpsMsg").textContent = "Location not available. Links start from your home area."; },
+        { timeout: 10000 }
+      );
+    }
+
+    $("results").addEventListener("click", (ev) => {
+      const b = ev.target.closest("button");
+      if (!b || busy) return;
+      if (b.dataset.pick) {
+        const y = scrollY;
+        saveState({ ...appState, chosen_plan: b.dataset.pick });
+        render();
+        scrollTo(0, y);
+        const again = document.querySelector(`[data-pick="${b.dataset.pick}"]`);
+        if (again) again.focus({ preventScroll: true });
+      } else if (b.id === "approveBtn") approve();
+      else if (b.id === "changeBtn") askChange();
+      else if (b.id === "gpsBtn") locate();
+      else if (b.id === "presetRainBtn") {
+        const sched = appState.approved_plan.schedule || [];
+        const next = sched.find((s) => s.arrival_time > "12:00") || sched[sched.length - 1];
+        replan("12:00", true, next && next.venue_id, next && addMinutes(next.arrival_time, 30));
+      } else if (b.id === "replanBtn") {
+        const venue = $("replanVenue").value, close = $("replanClose").value;
+        if (Boolean(venue) !== Boolean(close)) { clearMessages(); show("errorBox", "warn", "Choose both the place that closes early and its closing time."); $("errorBox").scrollIntoView({ block: "center" }); return; }
+        replan($("replanTime").value || "12:00", $("replanRain").value === "true", venue, close);
+      }
+    });
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved && saved.plan_a && saved.plan_b) {
+        appState = saved;
+        if (saved.form) writeForm(saved.form);
+        render();
+      }
+    } catch (_) { try { localStorage.removeItem(STORAGE_KEY); } catch (_) {} }
+  </script>
+</body>
+</html>

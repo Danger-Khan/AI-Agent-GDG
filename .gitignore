@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.env
+*.log
+*.key
+*.pem
+*credentials*.json
+live_run*.json
